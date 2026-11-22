@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FoodHub Sales &amp; Nutrition Dashboard</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    body { font-family: -apple-system, BlinkMacSystemFont, "Thonburi", "Segoe UI", Roboto, sans-serif; }
+  </style>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen p-5 md:p-8">
+  <div class="max-w-6xl mx-auto space-y-6">
+    <header class="flex flex-wrap items-center justify-between gap-4 border-b border-slate-800 pb-4">
+      <div>
+        <h1 class="text-2xl font-bold tracking-tight text-white">FoodHub Sales &amp; Nutrition Dashboard</h1>
+        <p class="text-xs text-slate-400 mt-1">แหล่งข้อมูล: <code class="text-sky-400">foodhub.db</code> · เวลาไทย (UTC+7) · อัปเดตเมื่อ <span id="updatedAt"></span></p>
+      </div>
+      <div class="flex items-center gap-2">
+        <span class="px-2.5 py-1 rounded-md text-xs bg-slate-800 text-slate-400 border border-slate-700">Static Snapshot</span>
+      </div>
+    </header>
+
+    <section id="kpis" class="grid grid-cols-2 md:grid-cols-4 gap-4"></section>
+
+    <section class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+      <div class="bg-slate-900 border border-slate-800 rounded-xl p-5">
+        <div class="flex items-center justify-between mb-4">
+          <h2 class="font-semibold text-sm text-white">เมนูขายดี (Best-Selling Menus)</h2>
+          <div class="flex gap-1 text-xs">
+            <button id="btnRev" onclick="setMetric('revenue')" class="px-2.5 py-1 rounded bg-sky-500 text-slate-950 font-medium">ยอดขาย (฿)</button>
+            <button id="btnQty" onclick="setMetric('qty_sold')" class="px-2.5 py-1 rounded bg-slate-800 text-slate-300">จำนวนจาน</button>
+          </div>
+        </div>
+        <div id="bestSellers" class="space-y-3"></div>
+      </div>
+
+      <div class="bg-slate-900 border border-slate-800 rounded-xl p-5">
+        <div class="flex items-center justify-between mb-4">
+          <h2 class="font-semibold text-sm text-white">ช่วงเวลาที่คนสั่งเยอะที่สุด (UTC+7)</h2>
+          <span class="text-xs text-amber-400" id="peakBadge"></span>
+        </div>
+        <div id="hourlyChart" class="w-full"></div>
+      </div>
+    </section>
+
+    <section class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+      <div class="bg-slate-900 border border-slate-800 rounded-xl p-5">
+        <h2 class="font-semibold text-sm text-white mb-4">แคลอรีและสารอาหารต่อออเดอร์</h2>
+        <div id="orderCalChart" class="space-y-3"></div>
+      </div>
+
+      <div class="bg-slate-900 border border-slate-800 rounded-xl p-5">
+        <div class="flex items-center justify-between mb-4">
+          <h2 class="font-semibold text-sm text-white">โภชนาการเมนูทั้งหมดในระบบ</h2>
+          <select id="catFilter" onchange="renderMenuTable()" class="bg-slate-800 border border-slate-700 text-xs rounded-lg px-2.5 py-1 text-slate-200">
+            <option value="all">ทุกหมวดหมู่</option>
+            <option value="spicy">เมนูเผ็ด/ยำ</option>
+            <option value="soup">แกง/ต้ม</option>
+            <option value="stir">ผัด/เส้น</option>
+            <option value="dessert">ของหวาน/เครื่องดื่ม</option>
+          </select>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-xs text-left">
+            <thead class="text-slate-400 border-b border-slate-800">
+              <tr>
+                <th class="py-2">เมนู</th>
+                <th class="py-2 text-right">ราคา</th>
+                <th class="py-2 text-right">kcal</th>
+                <th class="py-2 text-right">P / C / F (g)</th>
+                <th class="py-2 text-right">ขายแล้ว</th>
+              </tr>
+            </thead>
+            <tbody id="menuTable" class="divide-y divide-slate-800/70"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    let DATA = {"generated_at": "2026-11-22 09:56:26 +07:00", "db_path": "/Users/napat/foodhubdata/foodhub.db", "kpis": {"total_revenue": 1150, "total_orders": 4, "avg_order_value": 287.5, "total_items_sold": 7, "avg_items_per_order": 1.75, "avg_calories_per_order": 945.0, "avg_calories_per_dish_sold": 540.0, "catalog_avg_calories": 370.0, "avg_protein_per_order": 41.0, "avg_carbs_per_order": 66.2, "avg_fat_per_order": 49.0, "total_protein_g": 164, "total_carbs_g": 265, "total_fat_g": 196, "peak_hour": "20:00", "peak_hour_orders": 2, "peak_hour_revenue": 510, "unique_customers": 2, "sold_menu_count": 3, "total_menu_count": 8}, "menus": [{"id": 1, "name": "กระเพราหมูสับ", "category": "spicy", "category_label": "เมนูเผ็ด/ยำ", "price": 180, "badge_text": "เผ็ดจัดจ้าน", "calories": 550, "protein_g": 25, "carbs_g": 40, "fat_g": 28, "qty_sold": 4, "revenue": 720, "orders_count": 4}, {"id": 2, "name": "แกงเขียวหวานไก่กะทิสด", "category": "soup", "category_label": "แกง/ต้ม", "price": 150, "badge_text": "ยอดนิยม", "calories": 480, "protein_g": 22, "carbs_g": 15, "fat_g": 30, "qty_sold": 2, "revenue": 300, "orders_count": 2}, {"id": 3, "name": "ผัดไทยกุ้งสดห่อไข่", "category": "stir", "category_label": "ผัด/เส้น", "price": 130, "badge_text": "เผ็ดมาก", "calories": 620, "protein_g": 20, "carbs_g": 75, "fat_g": 24, "qty_sold": 1, "revenue": 130, "orders_count": 1}, {"id": 7, "name": "ข้าวเหนียวมะม่วง", "category": "dessert", "category_label": "ของหวาน/เครื่องดื่ม", "price": 150, "badge_text": "ยอดนิยม", "calories": 450, "protein_g": 6, "carbs_g": 82, "fat_g": 14, "qty_sold": 0, "revenue": 0, "orders_count": 0}, {"id": 4, "name": "ต้มยำกุ้ง", "category": "soup", "category_label": "แกง/ต้ม", "price": 220, "badge_text": "แนะนำเชฟ", "calories": 320, "protein_g": 24, "carbs_g": 12, "fat_g": 18, "qty_sold": 0, "revenue": 0, "orders_count": 0}, {"id": 6, "name": "ลาบหมู", "category": "spicy", "category_label": "เมนูเผ็ด/ยำ", "price": 150, "badge_text": "ยอดนิยม", "calories": 240, "protein_g": 26, "carbs_g": 8, "fat_g": 12, "qty_sold": 0, "revenue": 0, "orders_count": 0}, {"id": 5, "name": "ส้มตำไทย", "category": "spicy", "category_label": "เมนูเผ็ด/ยำ", "price": 150, "badge_text": "ยอดนิยม", "calories": 180, "protein_g": 5, "carbs_g": 35, "fat_g": 2, "qty_sold": 0, "revenue": 0, "orders_count": 0}, {"id": 8, "name": "น้ำอัญชัญ", "category": "dessert", "category_label": "ของหวาน/เครื่องดื่ม", "price": 150, "badge_text": "ยอดนิยม", "calories": 120, "protein_g": 0, "carbs_g": 30, "fat_g": 0, "qty_sold": 0, "revenue": 0, "orders_count": 0}], "hourly": [{"hour": 0, "label": "00:00", "orders": 0, "revenue": 0, "calories": 0}, {"hour": 1, "label": "01:00", "orders": 0, "revenue": 0, "calories": 0}, {"hour": 2, "label": "02:00", "orders": 0, "revenue": 0, "calories": 0}, {"hour": 3, "label": "03:00", "orders": 0, "revenue": 0, "calories": 0}, {"hour": 4, "label": "04:00", "orders": 0, "revenue": 0, "calories": 0}, {"hour": 5, "label": "05:00", "orders": 0, "revenue": 0, "calories": 0}, {"hour": 6, "label": "06:00", "orders": 0, "revenue": 0, "calories": 0}, {"hour": 7, "label": "07:00", "orders": 0, "revenue": 0, "calories": 0}, {"hour": 8, "label": "08:00", "orders": 0, "revenue": 0, "calories": 0}, {"hour": 9, "label": "09:00", "orders": 0, "revenue": 0, "calories": 0}, {"hour": 10, "label": "10:00", "orders": 0, "revenue": 0, "calories": 0}, {"hour": 11, "label": "11:00", "orders": 0, "revenue": 0, "calories": 0}, {"hour": 12, "label": "12:00", "orders": 0, "revenue": 0, "calories": 0}, {"hour": 13, "label": "13:00", "orders": 1, "revenue": 460, "calories": 1650}, {"hour": 14, "label": "14:00", "orders": 0, "revenue": 0, "calories": 0}, {"hour": 15, "label": "15:00", "orders": 0, "revenue": 0, "calories": 0}, {"hour": 16, "label": "16:00", "orders": 1, "revenue": 180, "calories": 550}, {"hour": 17, "label": "17:00", "orders": 0, "revenue": 0, "calories": 0}, {"hour": 18, "label": "18:00", "orders": 0, "revenue": 0, "calories": 0}, {"hour": 19, "label": "19:00", "orders": 0, "revenue": 0, "calories": 0}, {"hour": 20, "label": "20:00", "orders": 2, "revenue": 510, "calories": 1580}, {"hour": 21, "label": "21:00", "orders": 0, "revenue": 0, "calories": 0}, {"hour": 22, "label": "22:00", "orders": 0, "revenue": 0, "calories": 0}, {"hour": 23, "label": "23:00", "orders": 0, "revenue": 0, "calories": 0}], "orders": [{"id": 1, "user_id": 1, "user_name": "ณภัทร ประทีปสว่างวงศ์", "total_price": 180, "status": "confirmed", "created_at_bkk": "2026-11-15 20:29", "date_bkk": "2026-11-15", "hour_bkk": 20, "items_count": 1, "total_calories": 550, "total_protein_g": 25, "total_carbs_g": 40, "total_fat_g": 28, "items": [{"product_id": 1, "product_name": "กระเพราหมูสับ", "quantity": 1, "unit_price": 180, "calories": 550}]}, {"id": 2, "user_id": 1, "user_name": "ณภัทร ประทีปสว่างวงศ์", "total_price": 330, "status": "confirmed", "created_at_bkk": "2026-11-15 20:30", "date_bkk": "2026-11-15", "hour_bkk": 20, "items_count": 2, "total_calories": 1030, "total_protein_g": 47, "total_carbs_g": 55, "total_fat_g": 58, "items": [{"product_id": 1, "product_name": "กระเพราหมูสับ", "quantity": 1, "unit_price": 180, "calories": 550}, {"product_id": 2, "product_name": "แกงเขียวหวานไก่กะทิสด", "quantity": 1, "unit_price": 150, "calories": 480}]}, {"id": 3, "user_id": 1, "user_name": "ณภัทร ประทีปสว่างวงศ์", "total_price": 460, "status": "confirmed", "created_at_bkk": "2026-11-16 13:02", "date_bkk": "2026-11-16", "hour_bkk": 13, "items_count": 3, "total_calories": 1650, "total_protein_g": 67, "total_carbs_g": 130, "total_fat_g": 82, "items": [{"product_id": 1, "product_name": "กระเพราหมูสับ", "quantity": 1, "unit_price": 180, "calories": 550}, {"product_id": 2, "product_name": "แกงเขียวหวานไก่กะทิสด", "quantity": 1, "unit_price": 150, "calories": 480}, {"product_id": 3, "product_name": "ผัดไทยกุ้งสดห่อไข่", "quantity": 1, "unit_price": 130, "calories": 620}]}, {"id": 4, "user_id": 2, "user_name": "สมชาย ใจดี", "total_price": 180, "status": "confirmed", "created_at_bkk": "2026-11-17 16:03", "date_bkk": "2026-11-17", "hour_bkk": 16, "items_count": 1, "total_calories": 550, "total_protein_g": 25, "total_carbs_g": 40, "total_fat_g": 28, "items": [{"product_id": 1, "product_name": "กระเพราหมูสับ", "quantity": 1, "unit_price": 180, "calories": 550}]}]};
+    let metric = 'revenue';
+
+    function setMetric(m) {
+      metric = m;
+      document.getElementById('btnRev').className = m === 'revenue' ? 'px-2.5 py-1 rounded bg-sky-500 text-slate-950 font-medium' : 'px-2.5 py-1 rounded bg-slate-800 text-slate-300';
+      document.getElementById('btnQty').className = m === 'qty_sold' ? 'px-2.5 py-1 rounded bg-sky-500 text-slate-950 font-medium' : 'px-2.5 py-1 rounded bg-slate-800 text-slate-300';
+      renderBestSellers();
+    }
+
+    function renderAll() {
+      const k = DATA.kpis;
+      document.getElementById('updatedAt').textContent = DATA.generated_at;
+      document.getElementById('peakBadge').textContent = `Peak: ${k.peak_hour} (${k.peak_hour_orders} ออเดอร์)`;
+
+      const cards = [
+        { label: 'ยอดขายรวม', val: `฿${k.total_revenue.toLocaleString()}`, sub: `${k.total_orders} ออเดอร์ · AOV ฿${k.avg_order_value}` },
+        { label: 'เฉลี่ยแคลอรี / ออเดอร์', val: `${k.avg_calories_per_order} kcal`, sub: `เฉลี่ย ${k.avg_calories_per_dish_sold} kcal/จาน` },
+        { label: 'ช่วงเวลาพีคสุด', val: k.peak_hour, sub: `${k.peak_hour_orders} ออเดอร์ · ฿${k.peak_hour_revenue.toLocaleString()}` },
+        { label: 'เฉลี่ยโปรตีน / ออเดอร์', val: `${k.avg_protein_per_order} g`, sub: `C: ${k.avg_carbs_per_order}g · F: ${k.avg_fat_per_order}g` },
+      ];
+      document.getElementById('kpis').innerHTML = cards.map(c => `
+        <div class="bg-slate-900 border border-slate-800 rounded-xl p-4">
+          <div class="text-xs text-slate-400">${c.label}</div>
+          <div class="text-2xl font-bold text-white mt-1 tabular-nums">${c.val}</div>
+          <div class="text-xs text-slate-400 mt-1">${c.sub}</div>
+        </div>
+      `).join('');
+
+      renderBestSellers();
+      renderHourly();
+      renderOrderCalories();
+      renderMenuTable();
+    }
+
+    function renderBestSellers() {
+      const sold = DATA.menus.filter(m => m.qty_sold > 0);
+      const maxVal = Math.max(...sold.map(m => m[metric]), 1);
+      const colors = ['bg-sky-400', 'bg-emerald-400', 'bg-amber-400', 'bg-violet-400'];
+      document.getElementById('bestSellers').innerHTML = sold.map((m, i) => {
+        const pct = Math.round((m[metric] / maxVal) * 100);
+        const valText = metric === 'revenue' ? `฿${m.revenue.toLocaleString()} (${m.qty_sold} จาน)` : `${m.qty_sold} จาน (฿${m.revenue.toLocaleString()})`;
+        return `
+          <div>
+            <div class="flex justify-between text-xs mb-1">
+              <span class="font-medium text-slate-200">${i + 1}. ${m.name} <span class="text-slate-500">(${m.calories} kcal)</span></span>
+              <span class="tabular-nums text-slate-300">${valText}</span>
+            </div>
+            <div class="h-2.5 bg-slate-800 rounded-full overflow-hidden">
+              <div class="h-full ${colors[i % colors.length]} rounded-full" style="width:${pct}%"></div>
+            </div>
+          </div>
+        `;
+      }).join('') + `<p class="text-xs text-slate-500 pt-2 border-t border-slate-800">อีก ${DATA.kpis.total_menu_count - DATA.kpis.sold_menu_count} เมนูในร้านยังไม่มียอดสั่งซื้อ</p>`;
+    }
+
+    function renderHourly() {
+      const hours = DATA.hourly.filter(h => h.hour >= 10 && h.hour <= 22);
+      const maxO = Math.max(...hours.map(h => h.orders), 1);
+      document.getElementById('hourlyChart').innerHTML = `
+        <div class="flex items-end gap-1.5 h-44 pt-4">
+          ${hours.map(h => {
+            const pct = h.orders ? Math.max(18, Math.round((h.orders / maxO) * 100)) : 4;
+            const isPeak = h.orders === maxO && h.orders > 0;
+            return `
+              <div class="flex-1 flex flex-col items-center gap-1 h-full justify-end" title="${h.label} · ${h.orders} ออเดอร์ · ฿${h.revenue}">
+                <span class="text-[11px] tabular-nums ${isPeak ? 'text-amber-400 font-bold' : 'text-slate-400'}">${h.orders || ''}</span>
+                <div class="w-full rounded-t ${isPeak ? 'bg-amber-400' : h.orders ? 'bg-sky-400' : 'bg-slate-800'}" style="height:${pct}%"></div>
+                <span class="text-[10px] text-slate-400">${String(h.hour).padStart(2,'0')}</span>
+              </div>
+            `;
+          }).join('')}
+        </div>
+      `;
+    }
+
+    function renderOrderCalories() {
+      const maxCal = Math.max(...DATA.orders.map(o => o.total_calories), 1);
+      document.getElementById('orderCalChart').innerHTML = DATA.orders.map(o => {
+        const pct = Math.round((o.total_calories / maxCal) * 100);
+        return `
+          <div class="p-3 rounded-lg bg-slate-800/50 border border-slate-800">
+            <div class="flex justify-between text-xs mb-1.5">
+              <span class="font-medium text-slate-200">Order #${o.id} · ${o.user_name} <span class="text-slate-400">(${o.created_at_bkk})</span></span>
+              <span class="tabular-nums font-semibold text-violet-300">${o.total_calories.toLocaleString()} kcal · ฿${o.total_price}</span>
+            </div>
+            <div class="h-2 bg-slate-800 rounded-full overflow-hidden mb-1.5">
+              <div class="h-full bg-violet-400 rounded-full" style="width:${pct}%"></div>
+            </div>
+            <div class="flex justify-between text-[11px] text-slate-400">
+              <span>${o.items.map(i => `${i.product_name} ×${i.quantity}`).join(', ')}</span>
+              <span class="tabular-nums">P:${o.total_protein_g}g · C:${o.total_carbs_g}g · F:${o.total_fat_g}g</span>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function renderMenuTable() {
+      const cat = document.getElementById('catFilter').value;
+      const rows = DATA.menus.filter(m => cat === 'all' || m.category === cat);
+      document.getElementById('menuTable').innerHTML = rows.map(m => `
+        <tr class="hover:bg-slate-800/40">
+          <td class="py-2 font-medium text-slate-200">${m.name} <span class="text-slate-500">(${m.category_label})</span></td>
+          <td class="py-2 text-right tabular-nums">฿${m.price}</td>
+          <td class="py-2 text-right tabular-nums">${m.calories}</td>
+          <td class="py-2 text-right tabular-nums text-slate-400">${m.protein_g} / ${m.carbs_g} / ${m.fat_g}</td>
+          <td class="py-2 text-right tabular-nums ${m.qty_sold > 0 ? 'text-emerald-400 font-semibold' : 'text-slate-500'}">${m.qty_sold > 0 ? m.qty_sold + ' จาน' : 'ยังไม่มียอด'}</td>
+        </tr>
+      `).join('');
+    }
+
+    async function refreshLive() {
+      const res = await fetch('/api/data');
+      DATA = await res.json();
+      renderAll();
+    }
+
+    renderAll();
+  </script>
+</body>
+</html>
