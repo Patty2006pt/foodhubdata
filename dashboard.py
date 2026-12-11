@@ -262,8 +262,9 @@ def export_png(data: dict[str, Any], out_path: Path) -> Path:
     import matplotlib.pyplot as plt
     from matplotlib import font_manager
 
-    # Pick a Thai-capable font on macOS / Linux if available
-    preferred_fonts = ["Thonburi", "Ayuthaya", "Arial Unicode MS", "Noto Sans Thai", "DejaVu Sans"]
+    # Pick a Thai-capable font that renders combining marks cleanly in Matplotlib's FreeType engine
+    # (Thonburi relies on Apple AAT/GPOS shaping and causes shifted Thai vowels/tone marks in Matplotlib)
+    preferred_fonts = ["Tahoma", "Sarabun", "Sukhumvit Set", "Noto Sans Thai", "Ayuthaya", "DejaVu Sans"]
     available = {f.name for f in font_manager.fontManager.ttflist}
     for fname in preferred_fonts:
         if fname in available:
